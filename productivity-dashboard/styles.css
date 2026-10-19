@@ -1,0 +1,385 @@
+/*
+  Productivity Dashboard styles.
+  Clean, modern, responsive three-card layout (quote, weather, tasks) on a
+  gradient background with rounded cards and a colorful progress bar.
+  Color contrast targets WCAG AA for body text and controls; full WCAG
+  validation requires manual assistive-tech testing.
+*/
+
+:root {
+  --text: #1f2933;
+  --muted: #52606d;
+  --surface: #ffffff;
+  --surface-soft: #f3f6fd;
+  --border: #dbe2f0;
+  --primary: #4f46e5;
+  --primary-hover: #4338ca;
+  --error: #9b1c1c;
+  --radius: 16px;
+  --shadow: 0 1px 3px rgba(15, 23, 42, 0.08), 0 10px 30px rgba(15, 23, 42, 0.10);
+
+  /* Progress-bar color states (low -> complete). */
+  --progress-low: #e5484d;
+  --progress-mid: #f5a524;
+  --progress-high: #9bbf2e;
+  --progress-complete: #2fb344;
+  --progress-empty: #c4ccda;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  color: var(--text);
+  line-height: 1.5;
+  min-height: 100vh;
+  background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 45%, #ec4899 100%);
+  background-attachment: fixed;
+}
+
+.container {
+  width: 100%;
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 2rem 1rem 3rem;
+}
+
+/* ---------- Hero ---------- */
+.hero {
+  text-align: center;
+  color: #ffffff;
+  margin-bottom: 1.75rem;
+}
+
+h1 {
+  font-size: clamp(1.9rem, 5vw, 2.75rem);
+  margin: 0.25rem 0;
+  text-shadow: 0 1px 2px rgba(15, 23, 42, 0.25);
+}
+
+.subtitle {
+  margin: 0;
+  color: rgba(255, 255, 255, 0.92);
+}
+
+/* ---------- Card grid ---------- */
+.grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1.25rem;
+}
+
+.card {
+  background: var(--surface);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 1.5rem;
+}
+
+.card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.card__title {
+  font-size: 1.15rem;
+  margin: 0 0 1rem;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-weight: 700;
+}
+
+.card__head .card__title {
+  margin-bottom: 1rem;
+}
+
+/* ---------- Quote card ---------- */
+.card--quote {
+  background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
+}
+
+.quote {
+  margin: 0;
+}
+
+.quote__text {
+  font-size: clamp(1.25rem, 3vw, 1.6rem);
+  font-weight: 600;
+  line-height: 1.35;
+  margin: 0 0 0.75rem;
+  color: #1f2933;
+}
+
+.quote__text::before {
+  content: "\201C";
+}
+
+.quote__text::after {
+  content: "\201D";
+}
+
+.quote__author {
+  color: #78350f;
+  font-weight: 600;
+  font-style: normal;
+}
+
+/* ---------- Weather card ---------- */
+.weather__main {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.weather__icon {
+  font-size: 3.5rem;
+  line-height: 1;
+}
+
+.weather__temp {
+  font-size: 2.5rem;
+  font-weight: 700;
+  margin: 0;
+}
+
+.weather__temp-secondary {
+  margin: 0;
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.weather__condition {
+  margin: 0.75rem 0 0.25rem;
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.weather__location {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+/* ---------- Tasks card ---------- */
+.task-form {
+  display: flex;
+  gap: 0.6rem;
+  margin-bottom: 1.25rem;
+}
+
+.task-form__input {
+  font: inherit;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.task-form__input::placeholder {
+  color: #9aa5b1;
+}
+
+.progress-area {
+  margin-bottom: 1.25rem;
+}
+
+.progress {
+  height: 16px;
+  background: var(--surface-soft);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.progress__fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  background: var(--progress-empty);
+  transition: width 0.4s ease, background-color 0.4s ease;
+}
+
+.progress__fill[data-state="low"] {
+  background: var(--progress-low);
+}
+
+.progress__fill[data-state="mid"] {
+  background: var(--progress-mid);
+}
+
+.progress__fill[data-state="high"] {
+  background: var(--progress-high);
+}
+
+.progress__fill[data-state="complete"] {
+  background: var(--progress-complete);
+}
+
+.progress__label {
+  margin: 0.5rem 0 0;
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+
+.task-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.task {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-soft);
+}
+
+.task__checkbox {
+  width: 1.2rem;
+  height: 1.2rem;
+  accent-color: var(--primary);
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.task__text {
+  flex: 1 1 auto;
+  min-width: 0;
+  word-break: break-word;
+}
+
+.task--done .task__text {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+
+.task__delete {
+  font: inherit;
+  flex-shrink: 0;
+  background: transparent;
+  border: none;
+  color: var(--muted);
+  font-size: 1.25rem;
+  line-height: 1;
+  padding: 0.25rem 0.4rem;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.task__delete:hover {
+  background: #fde2e2;
+  color: var(--error);
+}
+
+/* ---------- Buttons ---------- */
+.btn {
+  font: inherit;
+  font-weight: 600;
+  padding: 0.65rem 1.1rem;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.btn--primary {
+  background: var(--primary);
+  color: #ffffff;
+}
+
+.btn--primary:hover:not(:disabled) {
+  background: var(--primary-hover);
+}
+
+.btn--toggle {
+  background: var(--surface-soft);
+  color: var(--primary);
+  border-color: var(--border);
+  padding: 0.4rem 0.75rem;
+  font-size: 0.9rem;
+}
+
+.btn--toggle:hover:not(:disabled) {
+  background: #e6ebfb;
+}
+
+.btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Visible keyboard focus for all interactive controls */
+:focus-visible {
+  outline: 3px solid #312e81;
+  outline-offset: 2px;
+}
+
+/* ---------- Status ---------- */
+.status {
+  min-height: 1.25rem;
+  margin: 0;
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.status--error {
+  color: var(--error);
+}
+
+/* ---------- Footer ---------- */
+.footer {
+  margin-top: 2rem;
+  text-align: center;
+  color: rgba(255, 255, 255, 0.92);
+  font-size: 0.9rem;
+}
+
+.footer a {
+  color: #ffffff;
+  font-weight: 600;
+}
+
+/* Screen-reader-only utility */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---------- Responsive layout ---------- */
+@media (min-width: 720px) {
+  .grid {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  /* Quote spans the full width; weather + tasks share the row below. */
+  .card--quote {
+    grid-column: 1 / -1;
+  }
+}

@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Productivity Dashboard</title>
+  <meta name="description" content="A personal productivity dashboard with a daily motivation quote, current weather, and a task tracker with a colorful progress bar." />
+  <link rel="stylesheet" href="styles.css" />
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <main class="container">
+    <header class="hero">
+      <h1>Your Daily Dashboard</h1>
+      <p class="subtitle">A little motivation, the weather, and your tasks — all in one place.</p>
+    </header>
+
+    <div class="grid">
+      <!-- ---------- Quote card ---------- -->
+      <section class="card card--quote" aria-labelledby="quote-heading">
+        <h2 id="quote-heading" class="card__title">Quote of the day</h2>
+        <blockquote class="quote">
+          <p id="quote-text" class="quote__text"></p>
+          <footer class="quote__author">— <span id="quote-author"></span></footer>
+        </blockquote>
+      </section>
+
+      <!-- ---------- Weather card ---------- -->
+      <section class="card card--weather" aria-labelledby="weather-heading">
+        <div class="card__head">
+          <h2 id="weather-heading" class="card__title">Current weather</h2>
+          <button type="button" id="unit-toggle" class="btn btn--toggle" aria-label="Toggle temperature units between Celsius and Fahrenheit">
+            Show °F
+          </button>
+        </div>
+
+        <!-- Status region: loading / error messages announced to screen readers -->
+        <p id="weather-status" class="status" role="status" aria-live="polite">Loading weather…</p>
+
+        <div id="weather-body" class="weather" hidden>
+          <div class="weather__main">
+            <span id="weather-icon" class="weather__icon" aria-hidden="true"></span>
+            <div class="weather__temps">
+              <p id="weather-temp" class="weather__temp"></p>
+              <p id="weather-temp-secondary" class="weather__temp-secondary"></p>
+            </div>
+          </div>
+          <p id="weather-condition" class="weather__condition"></p>
+          <p id="weather-location" class="weather__location"></p>
+        </div>
+      </section>
+
+      <!-- ---------- Tasks card ---------- -->
+      <section class="card card--tasks" aria-labelledby="tasks-heading">
+        <h2 id="tasks-heading" class="card__title">Task tracker</h2>
+
+        <form id="task-form" class="task-form" novalidate>
+          <label for="task-input" class="sr-only">New task</label>
+          <input
+            type="text"
+            id="task-input"
+            class="task-form__input"
+            placeholder="Add a task…"
+            autocomplete="off"
+            maxlength="200"
+          />
+          <button type="submit" class="btn btn--primary">Add</button>
+        </form>
+
+        <div class="progress-area">
+          <div class="progress" role="progressbar" aria-labelledby="progress-label" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <div id="progress-fill" class="progress__fill" data-state="empty" style="width: 0%;"></div>
+          </div>
+          <p id="progress-label" class="progress__label">No tasks yet</p>
+        </div>
+
+        <ul id="task-list" class="task-list"></ul>
+      </section>
+    </div>
+
+    <footer class="footer">
+      <p>
+        Weather by
+        <a href="https://open-meteo.com" target="_blank" rel="noopener noreferrer">Open-Meteo</a>
+        (no API key). Quotes are built-in and work offline.
+      </p>
+    </footer>
+  </main>
+</body>
+</html>
