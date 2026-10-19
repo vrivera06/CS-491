@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Paddle Ball</title>
+  <style>
+    /* Task 1 & 8: page + canvas styling, navy background */
+    :root {
+      --bg: navy;
+      --ball: blue;
+      --paddle: orange;
+      --accent: #ffffff;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+    }
+
+    body {
+      background: #05051a;
+      color: var(--accent);
+      font-family: "Courier New", Courier, monospace;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      gap: 16px;
+    }
+
+    h1 {
+      margin: 0;
+      letter-spacing: 4px;
+      font-size: 1.4rem;
+      text-transform: uppercase;
+    }
+
+    /* Fancy scoreboard: boxes + game timer */
+    .scoreboard {
+      display: flex;
+      align-items: stretch;
+      gap: 12px;
+      width: 600px;
+      max-width: 95vw;
+    }
+
+    .score-box {
+      flex: 1;
+      background: rgba(255, 255, 255, 0.06);
+      border: 2px solid var(--paddle);
+      border-radius: 8px;
+      padding: 8px 12px;
+      text-align: center;
+    }
+
+    .score-box.timer {
+      flex: 0 0 auto;
+      border-color: var(--ball);
+      min-width: 120px;
+    }
+
+    .score-box .label {
+      display: block;
+      font-size: 0.7rem;
+      letter-spacing: 2px;
+      opacity: 0.8;
+      text-transform: uppercase;
+    }
+
+    .score-box .value {
+      display: block;
+      font-size: 1.8rem;
+      font-weight: bold;
+      line-height: 1.2;
+    }
+
+    #game {
+      background: var(--bg);
+      border: 3px solid var(--paddle);
+      border-radius: 4px;
+      display: block;
+      max-width: 95vw;
+      height: auto;
+    }
+
+    .hint {
+      font-size: 0.75rem;
+      opacity: 0.7;
+      margin: 0;
+    }
+  </style>
+</head>
+<body>
+  <h1>Paddle Ball</h1>
+
+  <!-- Fancy scoreboard with boxes + timer -->
+  <div class="scoreboard">
+    <div class="score-box">
+      <span class="label">Computer</span>
+      <span class="value" id="computerScore">0</span>
+    </div>
+    <div class="score-box timer">
+      <span class="label">Time</span>
+      <span class="value" id="timer">00:00</span>
+    </div>
+    <div class="score-box">
+      <span class="label">Player</span>
+      <span class="value" id="playerScore">0</span>
+    </div>
+  </div>
+
+  <!-- Task 1: canvas 600x300 -->
+  <canvas id="game" width="600" height="300"></canvas>
+
+  <p class="hint">Use the &uarr; and &darr; arrow keys to move your paddle (right side).</p>
+
+  <script>
+    // ----- Task 1/8: configuration from customization section -----
+    const COLORS = {
+      ball: "blue",
+      paddle: "orange",
+      background: "navy",
+      net: "rgba(255,255,255,0.35)"
+    };
+
+    const AI_DIFFICULTY = 0.7;   // medium: fraction of the needed move the AI makes each frame
+    const BALL_SPEED = 4;        // normal
+    const PADDLE_SPEED = 5;      // normal (player paddle)
+    const PADDLE_WIDTH = 8;      // thin
+    const PADDLE_HEIGHT = 60;    // short
+
+    // ----- Canvas setup -----
+    const canvas = document.getElementById("game");
+    const ctx = canvas.getContext("2d");
+    const WIDTH = canvas.width;   // 600
+    const HEIGHT = canvas.height; // 300
+    const BALL_RADIUS = 7;
+    const PADDLE_MARGIN = 12; // distance of each paddle from its edge
+
+    // Scoreboard elements
+    const playerScoreEl = document.getElementById("playerScore");
+    const computerScoreEl = document.getElementById("computerScore");
+    const timerEl = document.getElementById("timer");
+
+    // ----- Task 2: game state -----
+    let ball = { x: 0, y: 0, dx: 0, dy: 0 };
+    let leftY = 0;   // computer paddle (left)
+    let rightY = 0;  // player paddle (right)
+    let scores = { player: 0, computer: 0 };
+    let startTime = Date.now();
+
+    // Input state (Task 5)
+    const keys = { up: false, down: false };
+
+    function resetBall(direction) {
+      // Center the ball and launch it with a randomized angle.
+      ball.x = WIDTH / 2;
+      ball.y = HEIGHT / 2;
+
+      // direction: +1 toward player (right), -1 toward computer (left).
+      // If not provided, pick randomly.
+      const dir = direction || (Math.random() < 0.5 ? 1 : -1);
+
+      // Random vertical angle so it is not perfectly horizontal.
+      const angle = (Math.random() * 2 - 1) * (Math.PI / 4); // -45deg..45deg
+      ball.dx = dir * BALL_SPEED * Math.cos(angle);
+      ball.dy = BALL_SPEED * Math.sin(angle);
+    }
+
+    function initGame() {
+      leftY = (HEIGHT - PADDLE_HEIGHT) / 2;
+      rightY = (HEIGHT - PADDLE_HEIGHT) / 2;
+      scores.player = 0;
+      scores.computer = 0;
+      startTime = Date.now();
+      resetBall();
+      updateScoreboard();
+    }
+
+    // ----- Task 3: drawing -----
+    function drawNet() {
+      ctx.fillStyle = COLORS.net;
+      const dashHeight = 10;
+      const gap = 8;
+      for (let y = 0; y < HEIGHT; y += dashHeight + gap) {
+        ctx.fillRect(WIDTH / 2 - 1, y, 2, dashHeight);
+      }
+    }
+
+    function draw() {
+      // Clear with background color
+      ctx.fillStyle = COLORS.background;
+      ctx.fillRect(0, 0, WIDTH, HEIGHT);
+
+      drawNet();
+
+      // Paddles
+      ctx.fillStyle = COLORS.paddle;
+      // Left (computer)
+      ctx.fillRect(PADDLE_MARGIN, leftY, PADDLE_WIDTH, PADDLE_HEIGHT);
+      // Right (player)
+      ctx.fillRect(WIDTH - PADDLE_MARGIN - PADDLE_WIDTH, rightY, PADDLE_WIDTH, PADDLE_HEIGHT);
+
+      // Ball
+      ctx.fillStyle = COLORS.ball;
+      ctx.beginPath();
+      ctx.arc(ball.x, ball.y, BALL_RADIUS, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // ----- Task 4/6: update (movement, collisions, AI) -----
+    function update() {
+      // Move ball
+      ball.x += ball.dx;
+      ball.y += ball.dy;
+
+      // Top/bottom wall collision -> reverse dy
+      if (ball.y - BALL_RADIUS <= 0) {
+        ball.y = BALL_RADIUS;
+        ball.dy = Math.abs(ball.dy);
+      } else if (ball.y + BALL_RADIUS >= HEIGHT) {
+        ball.y = HEIGHT - BALL_RADIUS;
+        ball.dy = -Math.abs(ball.dy);
+      }
+
+      // Player paddle (right) movement from input
+      if (keys.up) rightY -= PADDLE_SPEED;
+      if (keys.down) rightY += PADDLE_SPEED;
+      rightY = Math.max(0, Math.min(HEIGHT - PADDLE_HEIGHT, rightY));
+
+      // Computer AI (left): follow the ball with smoothing so it is beatable
+      const paddleCenter = leftY + PADDLE_HEIGHT / 2;
+      const diff = ball.y - paddleCenter;
+      // Move a fraction of the distance, capped at a max speed.
+      const maxAiStep = PADDLE_SPEED + 1;
+      let step = diff * AI_DIFFICULTY;
+      step = Math.max(-maxAiStep, Math.min(maxAiStep, step));
+      leftY += step;
+      leftY = Math.max(0, Math.min(HEIGHT - PADDLE_HEIGHT, leftY));
+
+      // Paddle collision
+      const leftPaddleX = PADDLE_MARGIN + PADDLE_WIDTH;
+      const rightPaddleX = WIDTH - PADDLE_MARGIN - PADDLE_WIDTH;
+
+      // Left paddle (computer) — ball moving left
+      if (
+        ball.dx < 0 &&
+        ball.x - BALL_RADIUS <= leftPaddleX &&
+        ball.x - BALL_RADIUS >= PADDLE_MARGIN &&
+        ball.y >= leftY &&
+        ball.y <= leftY + PADDLE_HEIGHT
+      ) {
+        ball.x = leftPaddleX + BALL_RADIUS;
+        bounceOffPaddle(leftY);
+        ball.dx = Math.abs(ball.dx);
+      }
+
+      // Right paddle (player) — ball moving right
+      if (
+        ball.dx > 0 &&
+        ball.x + BALL_RADIUS >= rightPaddleX &&
+        ball.x + BALL_RADIUS <= rightPaddleX + PADDLE_WIDTH &&
+        ball.y >= rightY &&
+        ball.y <= rightY + PADDLE_HEIGHT
+      ) {
+        ball.x = rightPaddleX - BALL_RADIUS;
+        bounceOffPaddle(rightY);
+        ball.dx = -Math.abs(ball.dx);
+      }
+
+      // Scoring: ball off left/right edge
+      if (ball.x + BALL_RADIUS < 0) {
+        // Passed the computer's (left) side -> player scores
+        scores.player += 1;
+        updateScoreboard();
+        resetBall(-1); // serve toward computer
+      } else if (ball.x - BALL_RADIUS > WIDTH) {
+        // Passed the player's (right) side -> computer scores
+        scores.computer += 1;
+        updateScoreboard();
+        resetBall(1); // serve toward player
+      }
+    }
+
+    // Adjust dy based on where the ball hit the paddle for nicer angles.
+    function bounceOffPaddle(paddleY) {
+      const relativeIntersect = (ball.y - (paddleY + PADDLE_HEIGHT / 2)) / (PADDLE_HEIGHT / 2);
+      // Clamp to [-1, 1]
+      const normalized = Math.max(-1, Math.min(1, relativeIntersect));
+      ball.dy = BALL_SPEED * normalized;
+    }
+
+    // ----- Scoreboard + timer -----
+    function updateScoreboard() {
+      playerScoreEl.textContent = scores.player;
+      computerScoreEl.textContent = scores.computer;
+    }
+
+    function updateTimer() {
+      const elapsed = Math.floor((Date.now() - startTime) / 1000);
+      const mins = String(Math.floor(elapsed / 60)).padStart(2, "0");
+      const secs = String(elapsed % 60).padStart(2, "0");
+      timerEl.textContent = `${mins}:${secs}`;
+    }
+
+    // ----- Task 5: input handling -----
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowUp") {
+        keys.up = true;
+        e.preventDefault(); // stop page scroll
+      } else if (e.key === "ArrowDown") {
+        keys.down = true;
+        e.preventDefault();
+      }
+    });
+
+    document.addEventListener("keyup", (e) => {
+      if (e.key === "ArrowUp") {
+        keys.up = false;
+        e.preventDefault();
+      } else if (e.key === "ArrowDown") {
+        keys.down = false;
+        e.preventDefault();
+      }
+    });
+
+    // ----- Task 7: game loop at ~60 FPS -----
+    function tick() {
+      update();
+      draw();
+      updateTimer();
+    }
+
+    initGame();
+    draw();
+    setInterval(tick, 16); // ~60 FPS
+  </script>
+</body>
+</html>

@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Activity Suggester</title>
+  <meta name="description" content="Suggests activities to beat boredom, powered by the Bored API." />
+  <link rel="stylesheet" href="styles.css" />
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <main class="container">
+    <header class="hero">
+      <h1>What should I do?</h1>
+      <p class="subtitle">Stuck for ideas? Get a suggestion for something to do.</p>
+    </header>
+
+    <form id="filters" class="filters" novalidate>
+      <fieldset class="filters__group">
+        <legend class="filters__legend">Filters</legend>
+
+        <div class="field">
+          <label for="type">Activity type</label>
+          <select id="type" name="type">
+            <option value="">Any</option>
+            <option value="education">Education</option>
+            <option value="recreational">Recreational</option>
+            <option value="social">Social</option>
+            <option value="diy">DIY</option>
+            <option value="charity">Charity</option>
+            <option value="cooking">Cooking</option>
+            <option value="relaxation">Relaxation</option>
+            <option value="music">Music</option>
+            <option value="busywork">Busywork</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="participants">Participants</label>
+          <input
+            type="number"
+            id="participants"
+            name="participants"
+            min="1"
+            step="1"
+            inputmode="numeric"
+            placeholder="Any"
+          />
+        </div>
+
+        <div class="field field--checkbox">
+          <input type="checkbox" id="kidFriendly" name="kidFriendly" />
+          <label for="kidFriendly">Kid-friendly only</label>
+        </div>
+      </fieldset>
+
+      <div class="actions">
+        <button type="submit" id="suggestBtn" class="btn btn--primary">
+          Suggest an activity
+        </button>
+        <button type="button" id="againBtn" class="btn btn--secondary" hidden>
+          Suggest another
+        </button>
+      </div>
+    </form>
+
+    <section class="result" aria-labelledby="result-heading">
+      <h2 id="result-heading" class="sr-only">Suggested activity</h2>
+
+      <!-- Status region: loading / empty / error messages announced to screen readers -->
+      <p id="status" class="status" role="status" aria-live="polite"></p>
+
+      <!-- The card is populated by app.js -->
+      <article id="card" class="card" hidden>
+        <p id="card-activity" class="card__activity"></p>
+        <dl class="card__meta">
+          <div class="card__meta-item">
+            <dt>Type</dt>
+            <dd id="card-type"></dd>
+          </div>
+          <div class="card__meta-item">
+            <dt>Participants</dt>
+            <dd id="card-participants"></dd>
+          </div>
+          <div class="card__meta-item">
+            <dt>Price</dt>
+            <dd id="card-price"></dd>
+          </div>
+          <div class="card__meta-item">
+            <dt>Duration</dt>
+            <dd id="card-duration"></dd>
+          </div>
+          <div class="card__meta-item">
+            <dt>Accessibility</dt>
+            <dd id="card-accessibility"></dd>
+          </div>
+          <div class="card__meta-item">
+            <dt>Kid-friendly</dt>
+            <dd id="card-kid"></dd>
+          </div>
+        </dl>
+        <p id="card-link-wrap" class="card__link-wrap" hidden>
+          <a id="card-link" class="card__link" href="#" target="_blank" rel="noopener noreferrer">
+            Learn more
+          </a>
+        </p>
+      </article>
+    </section>
+
+    <footer class="footer">
+      <p>
+        Activity data from the
+        <a href="https://bored-api.appbrewery.com" target="_blank" rel="noopener noreferrer">Bored API</a>.
+      </p>
+    </footer>
+  </main>
+</body>
+</html>
