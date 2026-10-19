@@ -76,13 +76,56 @@
 
         <ul id="task-list" class="task-list"></ul>
       </section>
+
+      <!-- ---------- Pomodoro card ---------- -->
+      <section class="card card--pomodoro" aria-labelledby="pomodoro-heading">
+        <div class="card__head">
+          <h2 id="pomodoro-heading" class="card__title">Pomodoro timer</h2>
+          <span id="pomo-phase" class="pomo__phase">Work</span>
+        </div>
+
+        <p id="pomo-time" class="pomo__time" role="timer" aria-live="off" aria-label="Time remaining">25:00</p>
+        <p id="pomo-session" class="pomo__session">Session 1 of 4</p>
+
+        <div class="pomo__controls">
+          <button type="button" id="pomo-start" class="btn btn--primary">Start</button>
+          <button type="button" id="pomo-pause" class="btn btn--pomo">Pause</button>
+          <button type="button" id="pomo-reset" class="btn btn--pomo">Reset</button>
+          <button type="button" id="pomo-skip" class="btn btn--pomo">Skip</button>
+        </div>
+
+        <div class="pomo__settings">
+          <div class="pomo__field">
+            <label for="pomo-work" class="pomo__field-label">Work</label>
+            <input type="number" id="pomo-work" class="pomo__input" min="1" max="180" step="1" value="25" />
+          </div>
+          <div class="pomo__field">
+            <label for="pomo-short" class="pomo__field-label">Short break</label>
+            <input type="number" id="pomo-short" class="pomo__input" min="1" max="180" step="1" value="5" />
+          </div>
+          <div class="pomo__field">
+            <label for="pomo-long" class="pomo__field-label">Long break</label>
+            <input type="number" id="pomo-long" class="pomo__input" min="1" max="180" step="1" value="15" />
+          </div>
+        </div>
+
+        <div id="pomo-toast" class="pomo__toast" role="status" aria-live="assertive" hidden></div>
+
+        <div id="cat-fact" class="cat-fact" hidden>
+          <h3 class="cat-fact__title">Cat fact break!</h3>
+          <p id="cat-fact-text" class="cat-fact__text"></p>
+          <p id="cat-fact-status" class="status" role="status" aria-live="polite"></p>
+        </div>
+      </section>
     </div>
 
     <footer class="footer">
       <p>
         Weather by
         <a href="https://open-meteo.com" target="_blank" rel="noopener noreferrer">Open-Meteo</a>
-        (no API key). Quotes are built-in and work offline.
+        (no API key). Cat facts by
+        <a href="https://catfact.ninja" target="_blank" rel="noopener noreferrer">catfact.ninja</a>
+        (keyless). Quotes are built-in and work offline.
       </p>
     </footer>
   </main>

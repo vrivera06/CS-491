@@ -377,6 +377,458 @@ taskListEl.addEventListener("click", (event) => {
 });
 
 /* ============================================================
+ * Feature 4 — Pomodoro timer (+ break-time cat fact)
+ * ============================================================ */
+
+const POMODORO_KEY = "pd.pomodoro.v1";
+const POMO_DEFAULTS = { workMin: 25, shortMin: 5, longMin: 15 };
+const SESSIONS_PER_LONG = 4;
+const POMO_MIN = 1;
+const POMO_MAX = 180;
+
+/** Element references for the Pomodoro card. */
+const pomoTimeEl = document.getElementById("pomo-time");
+const pomoPhaseEl = document.getElementById("pomo-phase");
+const pomoSessionEl = document.getElementById("pomo-session");
+const pomoStartBtn = document.getElementById("pomo-start");
+const pomoPauseBtn = document.getElementById("pomo-pause");
+const pomoResetBtn = document.getElementById("pomo-reset");
+const pomoSkipBtn = document.getElementById("pomo-skip");
+const pomoWorkInput = document.getElementById("pomo-work");
+const pomoShortInput = document.getElementById("pomo-short");
+const pomoLongInput = document.getElementById("pomo-long");
+const pomoToastEl = document.getElementById("pomo-toast");
+const catFactEl = document.getElementById("cat-fact");
+const catFactTextEl = document.getElementById("cat-fact-text");
+const catFactStatusEl = document.getElementById("cat-fact-status");
+
+// Pomodoro state. remainingMs is the source of truth while idle/paused; while
+// running the countdown is derived from targetEndTime so a throttled background
+// tab can't drift. A single intervalId drives re-render and is always cleared
+// and nulled before any new interval, and on pause/reset.
+let pomoSettings = { ...POMO_DEFAULTS };
+let phase = "work"; // "work" | "short" | "long"
+let workCount = 0; // completed work sessions since the last long break
+let remainingMs = POMO_DEFAULTS.workMin * 60 * 1000;
+let targetEndTime = null;
+let isRunning = false;
+let intervalId = null;
+let notifyPermissionRequested = false;
+let audioCtx = null;
+let toastTimeoutId = null;
+
+/** Clamp a value to an integer within [POMO_MIN, POMO_MAX]; null if invalid. */
+function clampMinutes(value) {
+  const n = Math.floor(Number(value));
+  if (!Number.isFinite(n)) return null;
+  return Math.min(POMO_MAX, Math.max(POMO_MIN, n));
+}
+
+/**
+ * Load Pomodoro settings from localStorage, guarding each field and falling
+ * back to the classic default per-field. Never reads or writes pd.tasks.v1.
+ */
+function loadPomoSettings() {
+  const result = { ...POMO_DEFAULTS };
+  try {
+    const raw = localStorage.getItem(POMODORO_KEY);
+    if (!raw) return result;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object") return result;
+    const work = clampMinutes(parsed.workMin);
+    const short = clampMinutes(parsed.shortMin);
+    const long = clampMinutes(parsed.longMin);
+    if (work !== null) result.workMin = work;
+    if (short !== null) result.shortMin = short;
+    if (long !== null) result.longMin = long;
+  } catch (err) {
+    // Malformed/unavailable storage: keep defaults.
+  }
+  return result;
+}
+
+/** Persist the current Pomodoro settings (guarded; degrades to in-memory). */
+function savePomoSettings() {
+  try {
+    localStorage.setItem(POMODORO_KEY, JSON.stringify(pomoSettings));
+  } catch (err) {
+    // Storage may be unavailable (private mode / quota); keep working in-memory.
+  }
+}
+
+/** Duration in ms for the given phase, from the current settings. */
+function phaseDurationMs(phaseName) {
+  if (phaseName === "short") return pomoSettings.shortMin * 60 * 1000;
+  if (phaseName === "long") return pomoSettings.longMin * 60 * 1000;
+  return pomoSettings.workMin * 60 * 1000;
+}
+
+/** Human label for a phase. */
+function phaseLabel(phaseName) {
+  if (phaseName === "short") return "Short Break";
+  if (phaseName === "long") return "Long Break";
+  return "Work";
+}
+
+/** Format milliseconds as MM:SS (negatives clamp to 0, zero-padded). */
+function formatTime(ms) {
+  const totalSeconds = Math.max(0, Math.round(ms / 1000));
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+}
+
+/** Render the countdown, phase label, session counter, and button states. */
+function renderPomo() {
+  pomoTimeEl.textContent = formatTime(remainingMs);
+
+  pomoPhaseEl.textContent = phaseLabel(phase);
+  pomoPhaseEl.dataset.phase = phase;
+
+  if (phase === "work") {
+    pomoSessionEl.textContent = `Session ${workCount + 1} of ${SESSIONS_PER_LONG}`;
+  } else {
+    pomoSessionEl.textContent = `${phaseLabel(phase)} — next: work`;
+  }
+
+  pomoStartBtn.disabled = isRunning;
+  pomoPauseBtn.disabled = !isRunning;
+}
+
+/** Timer tick: derive remaining time from the target end, or end the phase. */
+function tick() {
+  remainingMs = targetEndTime - Date.now();
+  if (remainingMs > 0) {
+    renderPomo();
+  } else {
+    remainingMs = 0;
+    handlePhaseEnd();
+  }
+}
+
+/** Start (or resume) the countdown; request notification permission on first start. */
+function startTimer() {
+  if (isRunning) return;
+  requestNotifyPermissionOnce();
+  isRunning = true;
+  targetEndTime = Date.now() + remainingMs;
+  if (intervalId !== null) clearInterval(intervalId);
+  intervalId = setInterval(tick, 500);
+  renderPomo();
+}
+
+/** Pause the countdown, preserving the remaining time; clears the interval. */
+function pauseTimer() {
+  if (!isRunning) return;
+  remainingMs = Math.max(0, targetEndTime - Date.now());
+  clearInterval(intervalId);
+  intervalId = null;
+  isRunning = false;
+  targetEndTime = null;
+  renderPomo();
+}
+
+/** Reset to a clean idle Work phase; clears the interval and hides break UI. */
+function resetTimer() {
+  clearInterval(intervalId);
+  intervalId = null;
+  isRunning = false;
+  targetEndTime = null;
+  phase = "work";
+  workCount = 0;
+  remainingMs = phaseDurationMs("work");
+  hideCatFact();
+  hideToast();
+  renderPomo();
+}
+
+/**
+ * Advance to the next phase (shared by natural end and Skip). Work -> long
+ * break after SESSIONS_PER_LONG completed work sessions, otherwise short break;
+ * any break -> work. Keeps the countdown running if it was already running.
+ */
+function advancePhase() {
+  if (phase === "work") {
+    workCount += 1;
+    if (workCount >= SESSIONS_PER_LONG) {
+      phase = "long";
+      workCount = 0;
+    } else {
+      phase = "short";
+    }
+  } else {
+    phase = "work";
+  }
+  remainingMs = phaseDurationMs(phase);
+  targetEndTime = isRunning ? Date.now() + remainingMs : null;
+}
+
+/**
+ * Natural phase end: notify + beep describing what ended / what's next, fetch a
+ * cat fact on work->break only, then advance. The timer auto-continues into the
+ * next phase using the single interval.
+ */
+function handlePhaseEnd() {
+  const endedPhase = phase;
+
+  // Determine what the next phase will be for the notification message.
+  let nextPhase;
+  if (endedPhase === "work") {
+    nextPhase = workCount + 1 >= SESSIONS_PER_LONG ? "long" : "short";
+  } else {
+    nextPhase = "work";
+  }
+
+  notifyPhase(endedPhase, nextPhase);
+
+  if (endedPhase === "work") {
+    fetchCatFact();
+  } else {
+    hideCatFact();
+  }
+
+  advancePhase();
+  renderPomo();
+}
+
+/**
+ * Skip to the next phase immediately: a jump, not a completed session, so it
+ * fires no notification/beep and fetches no cat fact. Preserves the single
+ * interval (restarts it only if the timer was running).
+ */
+function skipPhase() {
+  const wasWork = phase === "work";
+  advancePhase();
+  // Skipping out of a break clears the treat; skipping work shows no new fact.
+  if (!wasWork) hideCatFact();
+  if (isRunning) {
+    if (intervalId !== null) clearInterval(intervalId);
+    targetEndTime = Date.now() + remainingMs;
+    intervalId = setInterval(tick, 500);
+  }
+  renderPomo();
+}
+
+/* ---------- Notifications + fallback chain (never throws) ---------- */
+
+/** Request notification permission once, on the first Start only. */
+function requestNotifyPermissionOnce() {
+  if (notifyPermissionRequested) return;
+  notifyPermissionRequested = true;
+  try {
+    if ("Notification" in window && Notification.permission === "default") {
+      const maybePromise = Notification.requestPermission();
+      if (maybePromise && typeof maybePromise.catch === "function") {
+        maybePromise.catch(() => {});
+      }
+    }
+  } catch (err) {
+    // Permission request can throw in some environments; ignore it.
+  }
+}
+
+/** True only when a desktop notification can actually be shown. file:// is excluded. */
+function canUseNotifications() {
+  return (
+    "Notification" in window &&
+    Notification.permission === "granted" &&
+    location.protocol !== "file:"
+  );
+}
+
+/** Build the message describing what ended and what comes next. */
+function phaseEndMessage(endedPhase, nextPhase) {
+  if (endedPhase === "work") {
+    return nextPhase === "long"
+      ? "Work session complete — time for a long break!"
+      : "Work session complete — time for a short break!";
+  }
+  return "Break over — time to get back to work!";
+}
+
+/** Notify at a natural phase end; falls back to toast + beep, never throws. */
+function notifyPhase(endedPhase, nextPhase) {
+  const message = phaseEndMessage(endedPhase, nextPhase);
+  if (canUseNotifications()) {
+    try {
+      new Notification("Pomodoro", { body: message });
+      return;
+    } catch (err) {
+      // A blocked/failed notification must never break the timer.
+    }
+  }
+  fallbackNotify(message);
+}
+
+/** In-page toast + audible beep fallback when notifications aren't usable. */
+function fallbackNotify(message) {
+  showToast(message);
+  playBeep();
+}
+
+/** Show the toast banner with a message; auto-hides without stacking timers. */
+function showToast(message) {
+  pomoToastEl.textContent = message;
+  pomoToastEl.hidden = false;
+  if (toastTimeoutId !== null) clearTimeout(toastTimeoutId);
+  toastTimeoutId = setTimeout(() => {
+    hideToast();
+  }, 6000);
+}
+
+/** Hide the toast banner and clear any pending auto-hide timer. */
+function hideToast() {
+  if (toastTimeoutId !== null) {
+    clearTimeout(toastTimeoutId);
+    toastTimeoutId = null;
+  }
+  pomoToastEl.hidden = true;
+  pomoToastEl.textContent = "";
+}
+
+/** Play a short beep via the Web Audio API (lazy context, fully guarded). */
+function playBeep() {
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    if (audioCtx === null) audioCtx = new Ctx();
+    if (audioCtx.state === "suspended" && typeof audioCtx.resume === "function") {
+      audioCtx.resume().catch(() => {});
+    }
+    const oscillator = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    const now = audioCtx.currentTime;
+    oscillator.type = "sine";
+    oscillator.frequency.setValueAtTime(880, now);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(0.2, now + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.2);
+    oscillator.connect(gain);
+    gain.connect(audioCtx.destination);
+    oscillator.start(now);
+    oscillator.stop(now + 0.22);
+  } catch (err) {
+    // Web Audio may be unavailable or blocked; stay silent.
+  }
+}
+
+/* ---------- Break-time cat fact (keyless fetch + local fallback) ---------- */
+
+/** Built-in cat facts (>=10) used when the network fetch fails. */
+const CAT_FACTS = [
+  "Cats sleep for around 13 to 16 hours a day.",
+  "A group of cats is called a clowder.",
+  "Cats have five toes on their front paws but only four on the back.",
+  "A cat's purr vibrates at a frequency that may help heal bones.",
+  "Cats can rotate their ears 180 degrees.",
+  "A cat can jump up to six times its own length.",
+  "Cats have a specialized collarbone that lets them almost always land on their feet.",
+  "The oldest known pet cat existed around 9,500 years ago.",
+  "A house cat can run at speeds of about 30 miles per hour.",
+  "Cats use their whiskers to gauge whether they can fit through a space.",
+  "A cat has 32 muscles in each ear.",
+  "Cats can make over 100 different vocal sounds.",
+];
+
+const CAT_FACT_API = "https://catfact.ninja/fact";
+
+/** Show the cat-fact panel in its loading state. */
+function showCatFactLoading() {
+  catFactEl.hidden = false;
+  catFactTextEl.textContent = "";
+  catFactStatusEl.textContent = "Fetching a cat fact\u2026";
+  catFactStatusEl.classList.remove("status--error");
+}
+
+/** Render a cat fact; note offline fallbacks gently. */
+function renderCatFact(text, isFallback) {
+  catFactEl.hidden = false;
+  catFactTextEl.textContent = text;
+  catFactStatusEl.textContent = isFallback ? "Showing an offline cat fact" : "";
+  catFactStatusEl.classList.remove("status--error");
+}
+
+/** A random fact from the built-in list (only intentional Math.random use). */
+function localCatFact() {
+  const index = Math.floor(Math.random() * CAT_FACTS.length);
+  return CAT_FACTS[index];
+}
+
+/** Hide the cat-fact panel (on reset and when a break ends / work begins). */
+function hideCatFact() {
+  catFactEl.hidden = true;
+  catFactTextEl.textContent = "";
+  catFactStatusEl.textContent = "";
+}
+
+/** Fetch one random cat fact; fall back to a local fact on any failure. */
+async function fetchCatFact() {
+  showCatFactLoading();
+  try {
+    const res = await fetch(CAT_FACT_API);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json().catch(() => null);
+    if (!data || typeof data !== "object" || typeof data.fact !== "string") {
+      throw new Error("Unexpected response");
+    }
+    renderCatFact(data.fact, false);
+  } catch (err) {
+    renderCatFact(localCatFact(), true);
+  }
+}
+
+/* ---------- Settings input wiring ---------- */
+
+/** Set the three number inputs from the current settings. */
+function syncPomoInputs() {
+  pomoWorkInput.value = String(pomoSettings.workMin);
+  pomoShortInput.value = String(pomoSettings.shortMin);
+  pomoLongInput.value = String(pomoSettings.longMin);
+}
+
+/**
+ * Handle a settings input change: clamp to a valid integer, persist, and if the
+ * timer is idle, update the countdown for the current phase. Returns after
+ * reverting the input to the clamped (or previous) value.
+ */
+function handleSettingChange(inputEl, key) {
+  const clamped = clampMinutes(inputEl.value);
+  if (clamped === null) {
+    // Blank/invalid: revert the input to the stored value.
+    inputEl.value = String(pomoSettings[key]);
+    return;
+  }
+  pomoSettings[key] = clamped;
+  inputEl.value = String(clamped);
+  savePomoSettings();
+  if (!isRunning) {
+    remainingMs = phaseDurationMs(phase);
+    renderPomo();
+  }
+}
+
+pomoStartBtn.addEventListener("click", startTimer);
+pomoPauseBtn.addEventListener("click", pauseTimer);
+pomoResetBtn.addEventListener("click", resetTimer);
+pomoSkipBtn.addEventListener("click", skipPhase);
+
+pomoWorkInput.addEventListener("change", () => handleSettingChange(pomoWorkInput, "workMin"));
+pomoShortInput.addEventListener("change", () => handleSettingChange(pomoShortInput, "shortMin"));
+pomoLongInput.addEventListener("change", () => handleSettingChange(pomoLongInput, "longMin"));
+
+/** Initialize the Pomodoro card into a clean idle Work state. */
+function initPomodoro() {
+  pomoSettings = loadPomoSettings();
+  syncPomoInputs();
+  phase = "work";
+  workCount = 0;
+  remainingMs = phaseDurationMs("work");
+  hideCatFact();
+  hideToast();
+  renderPomo();
+}
+
+/* ============================================================
  * Startup
  * ============================================================ */
 
@@ -384,3 +836,4 @@ renderQuoteOfTheDay();
 tasks = loadTasks();
 renderTasks();
 initWeather();
+initPomodoro();
