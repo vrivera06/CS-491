@@ -1,0 +1,10 @@
+{
+    "java.project.sourcePaths": [
+        "test"
+    ],
+    "java.project.referencedLibraries": [
+        "test/lib/junit-4.13.2.jar",
+        "test/lib/hamcrest-core-1.3.jar"
+    ],
+    "java.project.outputPath": "test/bin"
+}
