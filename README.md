@@ -52,3 +52,6 @@ All 9 JUnit tests passed successfully.
 - JUnit 4.13.2
 - Hamcrest 1.3
 - Visual Studio Code
+
+<img width="1798" height="1101" alt="Screenshot 2026-12-14 at 22 56 41" src="https://github.com/user-attachments/assets/40e90c75-abcd-40cd-9708-e94e538b78de" />
+
