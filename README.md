@@ -17,3 +17,38 @@ cd vite-react-app        # or react-router-project
 npm install
 npm run dev
 ```
+
+
+## JUnit Testing – Factorial
+
+This assignment demonstrates unit testing using JUnit 4 to verify a recursive factorial function.
+
+### Equivalence Partitioning
+
+| Test input | Expected result |
+|---|---|
+| -10 | IllegalArgumentException |
+| 7 | 5040 |
+| 58 | IllegalArgumentException |
+
+### Boundary Value Analysis
+
+| Test input | Expected result |
+|---|---|
+| -1 | IllegalArgumentException |
+| 0 | 1 |
+| 1 | 1 |
+| 11 | 39916800 |
+| 12 | 479001600 |
+| 13 | IllegalArgumentException |
+
+### Results
+
+All 9 JUnit tests passed successfully.
+
+### Technologies Used
+
+- Java
+- JUnit 4.13.2
+- Hamcrest 1.3
+- Visual Studio Code
